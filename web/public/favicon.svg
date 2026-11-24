@@ -1,19 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Brutalist Square Favicon per DESIGN.md -->
-  <!-- Pure black base with sharp edges (0px radius) -->
-  <rect x="2" y="2" width="60" height="60" fill="#0C0D0E" stroke="#0C0D0E" stroke-width="2" />
-  
-  <!-- Tactile yellow corner accent border -->
-  <rect x="6" y="6" width="52" height="52" fill="none" stroke="#FFEA00" stroke-width="3" />
-  
-  <!-- Bold stark contrast monospaced "T" -->
+  <defs>
+    <linearGradient id="dl-fav-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EFA5F" />
+      <stop offset="50%" stop-color="#76B900" />
+      <stop offset="100%" stop-color="#00BFFF" />
+    </linearGradient>
+    <radialGradient id="dl-fav-glow" cx="32" cy="32" r="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#76B900" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#1A1A1A" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#dl-fav-glow)" />
+  <rect x="6" y="6" width="52" height="52" rx="10" fill="#222222" stroke="url(#dl-fav-grad)" stroke-width="2.5" />
+  <path
+    d="M16 16 h8 M16 16 v8 M48 16 h-8 M48 16 v8 M16 48 h8 M16 48 v-8 M48 48 h-8 M48 48 v-8"
+    stroke="#76B900"
+    stroke-width="2.5"
+    stroke-linecap="round"
+  />
   <text 
     x="32" 
-    y="44" 
+    y="42" 
     text-anchor="middle" 
-    font-size="34" 
-    font-family="'JetBrains Mono', 'Courier New', Courier, monospace" 
-    font-weight="900" 
+    font-size="24" 
+    font-family="'Roboto Mono', monospace" 
+    font-weight="800" 
     fill="#FFFFFF"
   >
     T

@@ -47,6 +47,7 @@ const DEMO_PRESETS = [
 const ZIGZAG_FEATURES = [
   {
     idx: '01',
+    id: 'freeze',
     title: 'Screen Freeze & Word-by-Word Selection',
     desc: 'Hit the keyboard shortcut to pause your screen. Hover over detected words, drag across lines to select text, and copy directly from paused videos, slides, or protected PDFs.',
     bullets: [
@@ -54,10 +55,10 @@ const ZIGZAG_FEATURES = [
       'Bounding boxes highlight words on hover just like macOS Live Text',
       'Select individual words or drag across multiple paragraphs with ease',
     ],
-    codeSpec: `// Press Super + Shift + O\nconst frame = await captureDesktop();\nconst words = await ocr.detectWords(frame);\n// Click or drag across words to select & copy`,
   },
   {
     idx: '02',
+    id: 'privacy',
     title: '100% Offline & Private (Zero Data Uploaded)',
     desc: 'Everything runs completely on your machine using libtesseract5. Your screen pixels, documents, and credentials are never sent to external servers or cloud services.',
     bullets: [
@@ -65,10 +66,10 @@ const ZIGZAG_FEATURES = [
       'Zero tracking, zero analytics, and zero cloud API calls',
       'Supports over 100 language packs installed locally',
     ],
-    codeSpec: `// Completely local execution\nconst result = tesseract.recognize(selectedRegion);\n// Copied directly to your system clipboard`,
   },
   {
     idx: '03',
+    id: 'snip',
     title: 'Drag Box to Copy Instantly',
     desc: 'Need text from a specific area? Press Super+Shift+C, drag a box over any window or video, and the extracted text is copied to your clipboard immediately.',
     bullets: [
@@ -76,10 +77,10 @@ const ZIGZAG_FEATURES = [
       'Preserves line breaks, indentation, and spaces',
       'Audio and notification confirmation on successful copy',
     ],
-    codeSpec: `$ live-text-ocr capture\n[Done] Copied text to clipboard in 35ms.`,
   },
   {
     idx: '04',
+    id: 'qr',
     title: 'QR Code & Barcode Scanning',
     desc: 'Decode onscreen QR codes, authentication links, and barcodes with a single shortcut without reaching for your phone.',
     bullets: [
@@ -87,7 +88,6 @@ const ZIGZAG_FEATURES = [
       'One click to copy link or open directly in your browser',
       'Works seamlessly over dark mode, video streams, and photos',
     ],
-    codeSpec: `$ live-text-ocr qr\n[Decoded] https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu`,
   },
 ]
 
@@ -154,6 +154,227 @@ const TICKER_DATA = [
   'ZOOM & MEET PRESENTATIONS',
   'TIFF ARCHIVES & INVOICE SCANS',
 ]
+
+// Real QR Code SVG visual component
+function RealQRCodeVisual({ onScan }) {
+  const [scanned, setScanned] = useState(false)
+  const url = 'https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu'
+
+  const handleScan = () => {
+    setScanned(true)
+    onScan(url)
+    setTimeout(() => setScanned(false), 2400)
+  }
+
+  return (
+    <div className="feature-exp-box qr-interactive-box">
+      <div className="qr-viewport-frame">
+        <div className={`qr-laser-line ${scanned ? 'scanning' : ''}`} />
+        <svg className="real-qr-svg" viewBox="0 0 148 148" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="148" height="148" fill="#181818" rx="8" />
+          {/* Top-Left Corner Finder */}
+          <rect x="14" y="14" width="36" height="36" fill="#76B900" />
+          <rect x="20" y="20" width="24" height="24" fill="#181818" />
+          <rect x="26" y="26" width="12" height="12" fill="#76B900" />
+
+          {/* Top-Right Corner Finder */}
+          <rect x="98" y="14" width="36" height="36" fill="#76B900" />
+          <rect x="104" y="20" width="24" height="24" fill="#181818" />
+          <rect x="110" y="26" width="12" height="12" fill="#76B900" />
+
+          {/* Bottom-Left Corner Finder */}
+          <rect x="14" y="98" width="36" height="36" fill="#76B900" />
+          <rect x="20" y="104" width="24" height="24" fill="#181818" />
+          <rect x="26" y="110" width="12" height="12" fill="#76B900" />
+
+          {/* Timing Patterns */}
+          <rect x="56" y="18" width="6" height="6" fill="#FFFFFF" />
+          <rect x="68" y="18" width="6" height="6" fill="#FFFFFF" />
+          <rect x="80" y="18" width="6" height="6" fill="#FFFFFF" />
+          <rect x="18" y="56" width="6" height="6" fill="#FFFFFF" />
+          <rect x="18" y="68" width="6" height="6" fill="#FFFFFF" />
+          <rect x="18" y="80" width="6" height="6" fill="#FFFFFF" />
+
+          {/* Data Payload Modules */}
+          <rect x="56" y="32" width="10" height="10" fill="#76B900" />
+          <rect x="74" y="32" width="8" height="8" fill="#FFFFFF" />
+          <rect x="86" y="36" width="6" height="6" fill="#76B900" />
+          <rect x="56" y="48" width="8" height="8" fill="#FFFFFF" />
+          <rect x="70" y="50" width="14" height="14" fill="#76B900" />
+          <rect x="90" y="54" width="10" height="10" fill="#FFFFFF" />
+          <rect x="110" y="58" width="8" height="8" fill="#76B900" />
+          <rect x="124" y="52" width="10" height="10" fill="#FFFFFF" />
+
+          <rect x="36" y="58" width="10" height="10" fill="#76B900" />
+          <rect x="32" y="74" width="8" height="8" fill="#FFFFFF" />
+          <rect x="46" y="70" width="12" height="12" fill="#76B900" />
+          <rect x="64" y="72" width="8" height="8" fill="#FFFFFF" />
+          <rect x="78" y="70" width="10" height="10" fill="#76B900" />
+          <rect x="94" y="74" width="12" height="12" fill="#FFFFFF" />
+          <rect x="112" y="72" width="16" height="16" fill="#76B900" />
+
+          <rect x="56" y="90" width="12" height="12" fill="#FFFFFF" />
+          <rect x="74" y="94" width="8" height="8" fill="#76B900" />
+          <rect x="88" y="92" width="10" height="10" fill="#FFFFFF" />
+          <rect x="104" y="96" width="8" height="8" fill="#76B900" />
+          <rect x="120" y="90" width="12" height="12" fill="#FFFFFF" />
+
+          <rect x="58" y="110" width="10" height="10" fill="#76B900" />
+          <rect x="76" y="114" width="8" height="8" fill="#FFFFFF" />
+          <rect x="92" y="112" width="12" height="12" fill="#76B900" />
+          <rect x="110" y="118" width="10" height="10" fill="#FFFFFF" />
+          <rect x="126" y="112" width="8" height="8" fill="#76B900" />
+
+          <rect x="56" y="128" width="8" height="8" fill="#76B900" />
+          <rect x="70" y="126" width="12" height="12" fill="#FFFFFF" />
+          <rect x="88" y="130" width="10" height="10" fill="#76B900" />
+          <rect x="106" y="126" width="14" height="14" fill="#FFFFFF" />
+          <rect x="126" y="128" width="8" height="8" fill="#76B900" />
+        </svg>
+
+        <div className="finder-corner top-left" />
+        <div className="finder-corner top-right" />
+        <div className="finder-corner bottom-left" />
+        <div className="finder-corner bottom-right" />
+      </div>
+
+      <div className="qr-action-panel">
+        <button className="qr-scan-btn" onClick={handleScan}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 14, height: 14 }}>
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <path d="M14 14h3M14 17h3M17 21h4M21 14v4M14 21h.01" />
+          </svg>
+          {scanned ? '✓ Decoded URL to Clipboard' : 'Scan Onscreen QR Code (Super+Shift+Q)'}
+        </button>
+        <div className="qr-decoded-result">
+          <span className="decoded-label">Decoded Payload:</span>
+          <code className="decoded-url">{url}</code>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Interactive Screen Freeze Component
+function ScreenFreezeExpVisual() {
+  const [hoveredIdx, setHoveredIdx] = useState(null)
+  const [selectedWords, setSelectedWords] = useState(new Set([0, 1, 2]))
+
+  const words = [
+    'Freeze', 'any', 'video', 'frame,', 'slide,', 'or', 'locked',
+    'PDF', 'and', 'instantly', 'highlight', 'words', 'with', 'one', 'click.'
+  ]
+
+  const toggleWord = (i) => {
+    setSelectedWords(prev => {
+      const next = new Set(prev)
+      if (next.has(i)) next.delete(i)
+      else next.add(i)
+      return next
+    })
+  }
+
+  return (
+    <div className="feature-exp-box freeze-exp-box">
+      <div className="freeze-mock-desktop">
+        <div className="desktop-window-bar">
+          <span className="win-circle" />
+          <span className="win-circle" />
+          <span className="win-circle" />
+          <span className="desktop-bar-title">Paused Video Frame // Wayland Portal</span>
+        </div>
+        <div className="desktop-screen-content">
+          <div className="screen-freeze-badge">
+            <span className="freeze-dot" /> SCREEN FROZEN (Super+Shift+O)
+          </div>
+          <p className="freeze-words-flow">
+            {words.map((w, i) => (
+              <span
+                key={i}
+                className={`exp-word-chip ${selectedWords.has(i) ? 'selected' : ''} ${hoveredIdx === i ? 'hovered' : ''}`}
+                onMouseEnter={() => setHoveredIdx(i)}
+                onMouseLeave={() => setHoveredIdx(null)}
+                onClick={() => toggleWord(i)}
+              >
+                {w}
+              </span>
+            ))}
+          </p>
+        </div>
+        <div className="freeze-instruction-bar">
+          Hover to inspect word bounding boxes · Click words to select
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Interactive Region Snip Box Component
+function RegionSnipExpVisual({ onCopy }) {
+  const [snapped, setSnapped] = useState(false)
+  const snippet = 'const ocr = await tesseract.recognize(roi);'
+
+  const handleSnip = () => {
+    setSnapped(true)
+    onCopy(snippet)
+    setTimeout(() => setSnapped(false), 2000)
+  }
+
+  return (
+    <div className="feature-exp-box snip-exp-box">
+      <div className="snip-target-canvas">
+        <div className="snip-crosshair-h" />
+        <div className="snip-crosshair-v" />
+        <div className="snip-selection-rect">
+          <div className="rect-tag">Snip ROI: 340x60px</div>
+          <code className="rect-code">{snippet}</code>
+          <div className="rect-handle nw" />
+          <div className="rect-handle ne" />
+          <div className="rect-handle sw" />
+          <div className="rect-handle se" />
+        </div>
+      </div>
+      <div className="snip-footer-action">
+        <button className="snip-trigger-btn" onClick={handleSnip}>
+          {snapped ? '✓ Copied Box to Clipboard!' : 'Snip Selection (Super+Shift+C)'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Local Offline Guarantee Visual Component
+function LocalPrivacyExpVisual() {
+  return (
+    <div className="feature-exp-box privacy-exp-box">
+      <div className="shield-graphic-wrap">
+        <div className="shield-radar-pulse" />
+        <div className="shield-icon-center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 34, height: 34 }}>
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
+      </div>
+      <div className="privacy-audit-card">
+        <div className="audit-metric-row">
+          <span className="audit-title">Cloud Network Upload:</span>
+          <span className="audit-val zero">0 Bytes Sent</span>
+        </div>
+        <div className="audit-metric-row">
+          <span className="audit-title">OCR Inference:</span>
+          <span className="audit-val">100% Local (libtesseract5)</span>
+        </div>
+        <div className="audit-metric-row">
+          <span className="audit-title">RAM Security:</span>
+          <span className="audit-val">Never Saved to Disk</span>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function App() {
   const [activeTab, setActiveTab] = useState(0)
@@ -488,9 +709,10 @@ function App() {
                     </ul>
                   </div>
                   <div className="dl-zigzag-visual">
-                    <pre className="dl-spec-codebox">
-                      <code>{feat.codeSpec}</code>
-                    </pre>
+                    {feat.id === 'qr' && <RealQRCodeVisual onScan={(url) => showToast('Decoded QR URL & copied to clipboard!')} />}
+                    {feat.id === 'freeze' && <ScreenFreezeExpVisual />}
+                    {feat.id === 'snip' && <RegionSnipExpVisual onCopy={(txt) => showToast('Copied snip to clipboard!')} />}
+                    {feat.id === 'privacy' && <LocalPrivacyExpVisual />}
                   </div>
                 </div>
               ))}

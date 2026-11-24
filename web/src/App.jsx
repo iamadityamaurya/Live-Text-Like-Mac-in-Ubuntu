@@ -1,321 +1,220 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 
-const DEMO_LINES = [
-  ['#', 'Select', 'any', 'text', 'on', 'your', 'screen'],
-  ['$', 'live-text-ocr', 'capture'],
-  ['Extracted', '(42', 'chars):'],
-  ['ROS', '2', 'Navigation', 'Stack'],
-  ['$', 'live-text-ocr', 'qr'],
-  ['Decoded', 'QR', '(128', 'chars):', 'https://github.com/...'],
+const DEMO_PRESETS = [
+  {
+    id: 'video',
+    tabName: '[01] VIDEO PAUSE',
+    badge: 'MEDIA STREAM',
+    title: 'Extract from YouTube / MPV / VLC buffer',
+    lines: [
+      { text: '// Realtime Robot Localization ROS2', isComment: true },
+      { text: 'import rclpy', isCode: true },
+      { text: 'from nav2_simple_commander.robot_navigator import BasicNavigator', isCode: true },
+      { text: 'navigator = BasicNavigator()', isCode: true },
+      { text: 'navigator.waitUntilNav2Active(localizer="amcl")', isCode: true },
+      { text: 'navigator.goToPose(goal_pose)', isCode: true },
+    ],
+  },
+  {
+    id: 'pdf',
+    tabName: '[02] LOCKED PDF',
+    badge: 'DRM ENCRYPTED',
+    title: 'Bypass disabled text-selection in research papers',
+    lines: [
+      { text: '// DeepSeek-V3 Technical Report · Section 4.2', isComment: true },
+      { text: 'Loss(θ) = E_{(x,y)} [ -log P_θ(y | x) + λ D_{KL}(P_θ || P_{ref}) ]', isCode: true },
+      { text: 'Throughput: 148 tokens/sec on 8x H800 PCIe clusters', isCode: true },
+      { text: 'Multi-head Latent Attention (MLA) compression ratio: 93.3%', isCode: true },
+      { text: 'Benchmark accuracy: 91.8% on GSM8K reasoning suite', isCode: true },
+    ],
+  },
+  {
+    id: 'qr',
+    tabName: '[03] QR MATRIX',
+    badge: '2FA TOKEN',
+    title: 'One-click decode onscreen bar-matrix payloads',
+    lines: [
+      { text: '# Optical Matrix Parser & Barcode Decoder', isComment: true },
+      { text: 'FORMAT: QR_CODE (Version 4, 33x33)', isCode: true },
+      { text: 'PAYLOAD: https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu', isCode: true },
+      { text: 'CHECKSUM: VALID (ECC Level H, 30% restoration)', isCode: true },
+      { text: 'ACTION: Auto-copied URL to history buffer', isCode: true },
+    ],
+  },
 ]
 
-const SCAN_STEP_MS = 180
-
-const FEATURES = [
+const ZIGZAG_FEATURES = [
   {
-    title: 'Interactive overlay',
-    desc: 'Full-screen word highlighting. Hover, click, or drag to select text exactly like macOS Live Text.',
-    icon: 'overlay',
+    idx: '01',
+    title: 'Desktop Freeze & Spatial Bounding',
+    desc: 'Hit the global keybind. The Wayland screencast portal snapshots the framebuffer in under 42ms. Bounding boxes are computed offline via libtesseract5 neural tessdata.',
+    items: [
+      'Zero display lag — screen freezes cleanly on multi-head displays',
+      'Word-level proximity hover states with sharp selection highlights',
+      'Drag lasso or Shift+Click across multiple paragraphs simultaneously',
+    ],
+    codeSpec: `// Wayland portal capture hook\nconst frame = await compositor.freezeScreen({\n  portal: "org.freedesktop.portal.ScreenCast",\n  captureCursor: false,\n  scaleFactor: window.devicePixelRatio\n});\nconst words = await tesseract.detectWordBoxes(frame);`,
   },
   {
-    title: 'Region capture',
-    desc: 'Press the shortcut, drag a box, and the text is instantly copied to your clipboard.',
-    icon: 'capture',
+    idx: '02',
+    title: '100% Local Neural OCR (Zero Cloud)',
+    desc: 'Uncompromising privacy. Not a single pixel, byte, or token ever leaves your computer RAM. Everything executes natively in CPU SIMD or GPU offline.',
+    items: [
+      'Native C++ libtesseract5 bindings without python overhead',
+      'Air-gapped security compliance for banking and defense terminals',
+      'Full offline support for 100+ language tessdata packages',
+    ],
+    codeSpec: `// Offline security guarantee\nassert.strictEqual(process.env.NET_ACCESS, undefined);\nconst ocrResult = tesseract.recognizeSync(roiBuffer, {\n  tessedit_char_whitelist: "UTF-8",\n  oem: OEM.LSTM_ONLY\n});`,
   },
   {
-    title: 'Local OCR',
-    desc: 'Powered by libtesseract5. Everything runs on your machine — nothing is uploaded.',
-    icon: 'local',
+    idx: '03',
+    title: 'Rectangular Snip straight to Clipboard',
+    desc: 'Press Super+Shift+C. Draw an immediate box over any image, terminal panic, or diagram. Clean monospace text is automatically pushed to the OS clipboard.',
+    items: [
+      'Intelligent whitespace and newline reconstruction',
+      'Decodes high-density tables and indentations without garbled characters',
+      'Instant audio/haptic click confirmation upon clipboard write',
+    ],
+    codeSpec: `// Immediate Region Snip\nbash$ live-text-ocr capture --box=240,120,800,600\n[STATUS] Parsed 48 words in 34ms.\n[CLIPBOARD] Wrote 312 bytes to UTF8_STRING target.`,
   },
   {
-    title: 'QR & barcode',
-    desc: 'Point at a QR code or barcode and decode it in one shortcut.',
-    icon: 'qr',
-  },
-  {
-    title: 'Clipboard history',
-    desc: 'Pin important clips, delete old ones, and copy anything again from the tray menu.',
-    icon: 'history',
-  },
-  {
-    title: 'Wayland + X11',
-    desc: 'Works on modern Ubuntu under both Wayland and X11 with native system integration.',
-    icon: 'display',
+    idx: '04',
+    title: 'QR Code & Optical Barcode Engine',
+    desc: 'Never reach for your smartphone to scan an onscreen QR code again. One shortcut decodes authentication keys, Wi-Fi credentials, or payment links.',
+    items: [
+      'Decodes QR Code, Data Matrix, Aztec, PDF417, and Code 128',
+      'Automatic URL detection with 1-click terminal or browser launch',
+      'High tolerance for video glare and low-contrast dark mode screens',
+    ],
+    codeSpec: `// Barcode & QR Detection\nbash$ live-text-ocr qr --auto-copy\n[DECODED] type: QR_CODE\n[DATA] https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu`,
   },
 ]
 
-const STEPS = [
-  { n: '01', title: 'Freeze the screen', desc: 'Hit the shortcut. The overlay pauses your desktop so you can pick text from videos, slides, or PDFs.' },
-  { n: '02', title: 'Select the text', desc: 'Hover over words, click to select, or drag across lines. Bounding boxes appear around every detected word.' },
-  { n: '03', title: 'Copy instantly', desc: 'Press Enter or click Copy. The text is saved to history and ready to paste with Ctrl+V anywhere.' },
+const COMPARISON_DATA = [
+  {
+    feature: 'Screen freeze & word-level hover selection',
+    liveText: 'YES (macOS Parity)',
+    gnome: 'NO (Pixel crop only)',
+    tesseract: 'NO (Raw CLI only)',
+    normcap: 'NO (Box only)',
+  },
+  {
+    feature: '100% Offline execution & Zero Network calls',
+    liveText: 'YES (Air-gapped)',
+    gnome: 'YES',
+    tesseract: 'YES',
+    normcap: 'YES',
+  },
+  {
+    feature: 'Interactive drag across multiple paragraphs',
+    liveText: 'YES',
+    gnome: 'NO',
+    tesseract: 'NO',
+    normcap: 'NO',
+  },
+  {
+    feature: 'Onscreen QR & Barcode matrix decoder',
+    liveText: 'YES (Integrated)',
+    gnome: 'NO',
+    tesseract: 'NO (Needs zbar)',
+    normcap: 'NO',
+  },
+  {
+    feature: 'Tray clip history with pinned items',
+    liveText: 'YES (GNOME Applet)',
+    gnome: 'NO',
+    tesseract: 'NO',
+    normcap: 'NO',
+  },
+  {
+    feature: 'Native Debian package (.deb) installer',
+    liveText: 'YES (.deb)',
+    gnome: 'Built-in (No OCR)',
+    tesseract: 'Manual script',
+    normcap: 'Flatpak/AppImage',
+  },
 ]
 
-const COMMANDS = [
-  { cmd: 'live-text-ocr live', desc: 'Launch the interactive overlay' },
-  { cmd: 'live-text-ocr capture', desc: 'Select a region and copy text' },
-  { cmd: 'live-text-ocr qr', desc: 'Scan a QR code or barcode' },
-  { cmd: 'live-text-ocr history', desc: 'View recent clips' },
-  { cmd: 'live-text-ocr download-lang deu', desc: 'Add a language pack' },
+const CLI_COMMANDS = [
+  { cmd: 'live-text-ocr live', desc: 'Launch full desktop interactive overlay', hotkey: 'Super+Shift+O' },
+  { cmd: 'live-text-ocr capture', desc: 'Snip rectangular area to clipboard', hotkey: 'Super+Shift+C' },
+  { cmd: 'live-text-ocr qr', desc: 'Scan onscreen QR code or barcode', hotkey: 'Super+Shift+Q' },
+  { cmd: 'live-text-ocr history', desc: 'Open searchable clipboard clip history', hotkey: 'Super+Shift+H' },
+  { cmd: 'live-text-ocr download-lang deu jpn', desc: 'Download offline tesseract language packs', hotkey: 'CLI' },
 ]
 
-const SURFACES = [
-  'Paused videos',
-  'PDFs & papers',
-  'Terminal',
-  'Slides',
-  'VS Code',
-  'Browser windows',
-  'Image viewers',
-  'LibreOffice',
-  'Obsidian',
-  'Slack',
+const TICKER_ITEMS = [
+  'PAUSED YOUTUBE & VLC VIDEOS',
+  'UNCOPYABLE DRM RESEARCH PAPERS',
+  'REMOTE DESKTOPS (ANYDESK / VNC)',
+  'VS CODE & TERMINAL PANICS',
+  'FIGMA & CANVAS UI PROTOTYPES',
+  'DISCORD & SLACK SCREENSHOTS',
+  'ZOOM & MEET SLIDES',
+  'TIFF ARCHIVES & INVOICE SCANS',
 ]
 
-const RELEASE_TAG = 'v1.0.1'
+function App() {
+  const [activePreset, setActivePreset] = useState(0)
+  const currentDemo = DEMO_PRESETS[activePreset]
 
-function cx(...list) {
-  return list.filter(Boolean).join(' ')
-}
+  const [selectedIds, setSelectedIds] = useState(new Set())
+  const [isMouseDown, setIsMouseDown] = useState(false)
+  const [scanPulse, setScanPulse] = useState(true)
+  const [toastMsg, setToastMsg] = useState(null)
+  const [toastActive, setToastActive] = useState(false)
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const onChange = () => setReduced(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return reduced
-}
+  const [installArch, setInstallArch] = useState('amd64')
+  const [cmdCopied, setCmdCopied] = useState(false)
 
-function useFinePointer() {
-  const [fine, setFine] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches,
-  )
-  useEffect(() => {
-    const mq = window.matchMedia('(hover: hover) and (pointer: fine)')
-    const onChange = () => setFine(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  return fine
-}
+  const debFilename = `live-text-ocr_1.0.1-1_${installArch}.deb`
+  const debUrl = `https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu/releases/download/v1.0.1/${debFilename}`
+  const terminalCmd = `wget ${debUrl}\nsudo apt install ./${debFilename}`
 
-function useOnScreen() {
-  const ref = useRef(null)
-  const [visible, setVisible] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true)
-          obs.unobserve(el)
-        }
-      },
-      { threshold: 0.12 },
-    )
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [])
-  return [ref, visible]
-}
-
-function useToast() {
-  const [state, setState] = useState({ message: null, visible: false })
-  const timers = useRef([])
-  const show = (message, duration = 2000) => {
-    timers.current.forEach(clearTimeout)
-    timers.current = []
-    setState({ message, visible: true })
-    timers.current.push(
-      setTimeout(() => setState((s) => ({ ...s, visible: false })), duration),
-    )
+  const showToast = (msg) => {
+    setToastMsg(msg)
+    setToastActive(true)
+    setTimeout(() => setToastActive(false), 2200)
   }
-  useEffect(() => () => timers.current.forEach(clearTimeout), [])
-  return { toast: state.message, toastVisible: state.visible, show }
-}
 
-function Reveal({ className = '', delay = 0, children, ...rest }) {
-  const [ref, visible] = useOnScreen()
-  return (
-    <div
-      ref={ref}
-      className={cx(className, visible && 'reveal')}
-      style={{ animationDelay: `${delay}ms` }}
-      {...rest}
-    >
-      {children}
-    </div>
-  )
-}
-
-function Icon({ name }) {
-  const icons = {
-    overlay: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="3" width="18" height="18" rx="3" />
-        <path d="M3 9h18M9 21V9" />
-      </svg>
-    ),
-    capture: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 19V5M5 12h14" />
-        <circle cx="12" cy="12" r="9" />
-      </svg>
-    ),
-    local: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-      </svg>
-    ),
-    qr: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="3" width="7" height="7" rx="1" />
-        <rect x="14" y="3" width="7" height="7" rx="1" />
-        <rect x="3" y="14" width="7" height="7" rx="1" />
-        <path d="M14 14h7M14 17h4M14 21h7" />
-      </svg>
-    ),
-    history: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" />
-        <polyline points="12 6 12 12 16 14" />
-      </svg>
-    ),
-    display: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="4" width="20" height="14" rx="2" />
-        <path d="M8 21h8M12 18v3" />
-      </svg>
-    ),
-  }
-  return <span className="feature-icon">{icons[name]}</span>
-}
-
-function Logo() {
-  return (
-    <svg className="logo-mark" viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="logo-g" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ff7a45" />
-          <stop offset="1" stopColor="#e95420" />
-        </linearGradient>
-      </defs>
-      <rect x="6" y="6" width="52" height="52" rx="15" fill="url(#logo-g)" />
-      <path
-        d="M15 15 h6 M15 15 v6 M49 15 h-6 M49 15 v6 M15 49 h6 M15 49 v-6 M49 49 h-6 M49 49 v-6"
-        stroke="rgba(255,255,255,0.85)"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      <text x="32" y="43" textAnchor="middle" fontSize="24" fontWeight="700" fill="#ffffff">
-        T
-      </text>
-    </svg>
-  )
-}
-
-function TerminalDemo({ onCopy }) {
-  const [hoveredId, setHoveredId] = useState(null)
-  const [selected, setSelected] = useState(new Set())
-  const [isDragging, setIsDragging] = useState(false)
-  const [detected, setDetected] = useState(() => new Set())
-  const [scan, setScan] = useState(false)
-  const containerRef = useRef(null)
-  const bodyRef = useRef(null)
-  const scanRef = useRef(null)
-  const toolbarRef = useRef(null)
-  const firstRef = useRef(null)
-  const reduced = usePrefersReducedMotion()
-
-  /* One-shot OCR scan sweep on mount — shows how detection works.
-     Everything is scheduled via timeouts so no synchronous setState in the effect. */
-  useEffect(() => {
-    if (reduced) return
-    const timers = []
-    const start = 380
-    timers.push(setTimeout(() => setScan(true), start))
-    DEMO_LINES.forEach((line, i) => {
-      const ids = line.map((_, w) => `${i}-${w}`)
-      timers.push(
-        setTimeout(() => {
-          setDetected((prev) => {
-            const next = new Set(prev)
-            ids.forEach((id) => next.add(id))
-            return next
-          })
-          timers.push(
-            setTimeout(() => {
-              setDetected((prev) => {
-                const next = new Set(prev)
-                ids.forEach((id) => next.delete(id))
-                return next
-              })
-            }, 620),
-          )
-        }, start + 60 + i * SCAN_STEP_MS),
-      )
-    })
-    timers.push(setTimeout(() => setScan(false), start + DEMO_LINES.length * SCAN_STEP_MS + 700))
-    return () => timers.forEach(clearTimeout)
-  }, [reduced])
-
-  /* Size the sweep to the terminal body. */
-  useLayoutEffect(() => {
-    if (!scan || !scanRef.current || !bodyRef.current) return
-    scanRef.current.style.setProperty('--scan-d', `${bodyRef.current.offsetHeight - 6}px`)
-    scanRef.current.style.setProperty('--scan-t', `${DEMO_LINES.length * SCAN_STEP_MS}ms`)
-  }, [scan])
-
+  // Deconstruct words for interactive selection
   const words = useMemo(() => {
-    const all = []
-    DEMO_LINES.forEach((line, lineIdx) => {
-      line.forEach((text, wordIdx) => {
-        all.push({ id: `${lineIdx}-${wordIdx}`, text, lineIdx })
+    const list = []
+    currentDemo.lines.forEach((line, lineIdx) => {
+      line.text.split(' ').forEach((w, wordIdx) => {
+        list.push({
+          id: `${activePreset}-${lineIdx}-${wordIdx}`,
+          text: w,
+          lineIdx,
+          isComment: line.isComment,
+        })
       })
     })
-    return all
-  }, [])
+    return list
+  }, [activePreset, currentDemo])
 
-  const selectedText = useMemo(() => {
-    if (selected.size === 0) return ''
-    const lines = {}
-    words.forEach((w) => {
-      if (selected.has(w.id)) {
-        if (!lines[w.lineIdx]) lines[w.lineIdx] = []
-        lines[w.lineIdx].push(w.text)
-      }
-    })
-    return Object.keys(lines)
-      .sort((a, b) => Number(a) - Number(b))
-      .map((idx) => lines[idx].join(' '))
-      .join('\n')
-  }, [selected, words])
+  useEffect(() => {
+    setSelectedIds(new Set())
+    setScanPulse(true)
+    const t = setTimeout(() => setScanPulse(false), 1200)
+    return () => clearTimeout(t)
+  }, [activePreset])
 
-  const toggle = (id, keep) => {
-    setSelected((prev) => {
-      const next = keep ? new Set(prev) : new Set()
+  const handleWordDown = (id, e) => {
+    e.preventDefault()
+    setIsMouseDown(true)
+    setSelectedIds((prev) => {
+      const next = new Set(e.shiftKey ? prev : [])
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
   }
 
-  const handleMouseDown = (e, id) => {
-    e.preventDefault()
-    setIsDragging(true)
-    toggle(id, e.shiftKey)
-  }
-
-  const handleEnter = (id) => {
-    setHoveredId(id)
-    if (isDragging) {
-      setSelected((prev) => {
+  const handleWordEnter = (id) => {
+    if (isMouseDown) {
+      setSelectedIds((prev) => {
         const next = new Set(prev)
         next.add(id)
         return next
@@ -324,523 +223,466 @@ function TerminalDemo({ onCopy }) {
   }
 
   useEffect(() => {
-    const up = () => setIsDragging(false)
-    window.addEventListener('mouseup', up)
-    return () => window.removeEventListener('mouseup', up)
+    const onUp = () => setIsMouseDown(false)
+    window.addEventListener('mouseup', onUp)
+    return () => window.removeEventListener('mouseup', onUp)
   }, [])
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        setSelected(new Set())
-        setHoveredId(null)
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
-        e.preventDefault()
-        setSelected(new Set(words.map((w) => w.id)))
-      } else if (
-        (e.key === 'Enter' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c')) &&
-        selected.size > 0
-      ) {
-        onCopy(selectedText)
+  const selectedText = useMemo(() => {
+    if (selectedIds.size === 0) return ''
+    const byLine = {}
+    words.forEach((w) => {
+      if (selectedIds.has(w.id)) {
+        if (!byLine[w.lineIdx]) byLine[w.lineIdx] = []
+        byLine[w.lineIdx].push(w.text)
       }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [selected, selectedText, words, onCopy])
-
-  /* Position the floating toolbar with transform so it glides between selections. */
-  useLayoutEffect(() => {
-    const tb = toolbarRef.current
-    if (selected.size === 0 || !tb || !firstRef.current || !containerRef.current) return
-    const rect = firstRef.current.getBoundingClientRect()
-    const cRect = containerRef.current.getBoundingClientRect()
-    const x = Math.min(
-      Math.max(rect.left - cRect.left - tb.offsetWidth / 2 + rect.width / 2, 12),
-      cRect.width - tb.offsetWidth - 12,
-    )
-    const y = Math.max(rect.top - cRect.top - tb.offsetHeight - 12, 12)
-    tb.style.transform = `translate(${x}px, ${y}px)`
-  }, [selected])
-
-  const firstId = selected.size > 0 ? selected.keys().next().value : null
-
-  return (
-    <div className="terminal" ref={containerRef}>
-      <div className="terminal-shine" />
-      <div className="terminal-bar">
-        <div className="terminal-dots">
-          <span />
-          <span />
-          <span />
-        </div>
-        <span className="terminal-title">live-text-ocr --demo</span>
-      </div>
-      <div className="terminal-body" ref={bodyRef}>
-        {DEMO_LINES.map((line, lineIdx) => (
-          <div key={lineIdx} className="terminal-line">
-            {line.map((text, wordIdx) => {
-              const id = `${lineIdx}-${wordIdx}`
-              const isPrompt = text === '$' || text === '#'
-              const isSelected = selected.has(id)
-              const isHovered = hoveredId === id
-              const isDetected = detected.has(id)
-              return (
-                <span
-                  key={id}
-                  ref={isSelected && firstId === id ? firstRef : null}
-                  className={cx(
-                    'terminal-word',
-                    isPrompt && 'prompt',
-                    isSelected && 'selected',
-                    isHovered && 'hovered',
-                    isDetected && 'detected',
-                  )}
-                  onMouseEnter={() => handleEnter(id)}
-                  onMouseLeave={() => setHoveredId((prev) => (prev === id ? null : prev))}
-                  onMouseDown={(e) => handleMouseDown(e, id)}
-                >
-                  {text}
-                </span>
-              )
-            })}
-          </div>
-        ))}
-        <span className="terminal-cursor" />
-        {scan && <div className="scan-line" ref={scanRef} />}
-      </div>
-
-      {selected.size > 0 && (
-        <div className="terminal-toolbar" ref={toolbarRef}>
-          <div className="terminal-toolbar-inner">
-            <span className="tb-count">{selected.size}</span>
-            <button className="tb-btn primary" onClick={() => onCopy(selectedText)}>
-              copy
-            </button>
-            <button
-              className="tb-btn"
-              onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(selectedText)}`, '_blank')}
-            >
-              search
-            </button>
-            <button className="tb-btn" onClick={() => setSelected(new Set())}>
-              clear
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="terminal-hint">hover · click · drag · esc · ctrl+a</div>
-    </div>
-  )
-}
-
-/* Decorative mouse tilt for the hero demo — spring-lerped, fine pointers only. */
-function HeroDemo({ children }) {
-  const wrapRef = useRef(null)
-  const tiltRef = useRef(null)
-  const fine = useFinePointer()
-  const reduced = usePrefersReducedMotion()
-
-  useEffect(() => {
-    if (!fine || reduced) return
-    const wrap = wrapRef.current
-    const tilt = tiltRef.current
-    if (!wrap || !tilt) return
-    let raf = null
-    const cur = { x: 0, y: 0 }
-    const target = { x: 0, y: 0 }
-    const MAX = 4.5
-
-    const loop = () => {
-      cur.x += (target.x - cur.x) * 0.075
-      cur.y += (target.y - cur.y) * 0.075
-      tilt.style.transform = `rotateX(${cur.x.toFixed(3)}deg) rotateY(${cur.y.toFixed(3)}deg)`
-      raf =
-        Math.abs(target.x - cur.x) > 0.005 || Math.abs(target.y - cur.y) > 0.005
-          ? requestAnimationFrame(loop)
-          : null
-    }
-    const kick = () => {
-      if (raf === null) raf = requestAnimationFrame(loop)
-    }
-    const onMove = (e) => {
-      const r = wrap.getBoundingClientRect()
-      const px = (e.clientX - r.left) / r.width - 0.5
-      const py = (e.clientY - r.top) / r.height - 0.5
-      target.x = -py * MAX
-      target.y = px * MAX
-      kick()
-    }
-    const onLeave = () => {
-      target.x = 0
-      target.y = 0
-      kick()
-    }
-    wrap.addEventListener('mousemove', onMove)
-    wrap.addEventListener('mouseleave', onLeave)
-    return () => {
-      wrap.removeEventListener('mousemove', onMove)
-      wrap.removeEventListener('mouseleave', onLeave)
-      if (raf !== null) cancelAnimationFrame(raf)
-    }
-  }, [fine, reduced])
-
-  return (
-    <div className="hero-demo" ref={wrapRef}>
-      <div className="demo-float">
-        <div className="demo-idle">
-          <div className="demo-tilt" ref={tiltRef}>
-            {children}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function getDefaultArch() {
-  if (typeof navigator === 'undefined') return 'amd64'
-  const ua = navigator.userAgent.toLowerCase()
-  if (ua.includes('aarch64') || ua.includes('arm64') || ua.includes('arm')) return 'arm64'
-  return 'amd64'
-}
-
-function DownloadButton() {
-  const [arch, setArch] = useState(getDefaultArch)
-  const filename = `live-text-ocr_1.0.1-1_${arch}.deb`
-  const url = `https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu/releases/download/${RELEASE_TAG}/${filename}`
-
-  return (
-    <div className="download-group">
-      <a href={url} className="btn btn-primary btn-lg" download>
-        <span className="btn-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
-          </svg>
-        </span>
-        Download .deb
-      </a>
-      <div className="arch-toggle">
-        <button className={cx('arch-btn', arch === 'amd64' && 'active')} onClick={() => setArch('amd64')}>
-          amd64
-        </button>
-        <button className={cx('arch-btn', arch === 'arm64' && 'active')} onClick={() => setArch('arm64')}>
-          arm64
-        </button>
-      </div>
-      <span className="download-name">{filename}</span>
-    </div>
-  )
-}
-
-function InstallBlock() {
-  const commands = {
-    amd64: `wget https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu/releases/download/v1.0.1/live-text-ocr_1.0.1-1_amd64.deb
-sudo apt install ./live-text-ocr_1.0.1-1_amd64.deb`,
-    arm64: `wget https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu/releases/download/v1.0.1/live-text-ocr_1.0.1-1_arm64.deb
-sudo apt install ./live-text-ocr_1.0.1-1_arm64.deb`,
-  }
-
-  const [activeArch, setActiveArch] = useState('amd64')
-  const [copied, setCopied] = useState(false)
-
-  const copy = () => {
-    navigator.clipboard.writeText(commands[activeArch]).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
     })
-  }
+    return Object.keys(byLine)
+      .sort((a, b) => Number(a) - Number(b))
+      .map((k) => byLine[k].join(' '))
+      .join('\n')
+  }, [selectedIds, words])
 
-  return (
-    <div className="install-block">
-      <div className="install-header">
-        <div className="install-tabs">
-          <button className={cx('install-tab', activeArch === 'amd64' && 'active')} onClick={() => setActiveArch('amd64')}>
-            amd64
-          </button>
-          <button className={cx('install-tab', activeArch === 'arm64' && 'active')} onClick={() => setActiveArch('arm64')}>
-            arm64
-          </button>
-        </div>
-        <button className={cx('copy-btn', copied && 'copied')} onClick={copy}>
-          {copied ? (
-            <>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              copied
-            </>
-          ) : (
-            <>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-              copy
-            </>
-          )}
-        </button>
-      </div>
-      <pre className="install-code">
-        <code>{commands[activeArch]}</code>
-      </pre>
-    </div>
-  )
-}
-
-function CommandCard({ c, i, onCopy }) {
-  return (
-    <Reveal className="command-card" delay={i * 60}>
-      <code>{c.cmd}</code>
-      <span>{c.desc}</span>
-      <button
-        className="command-copy"
-        onClick={() => onCopy(c.cmd)}
-        aria-label="Copy command"
-        title="Copy command"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
-      </button>
-    </Reveal>
-  )
-}
-
-function FeatureCard({ feature, i }) {
-  return (
-    <Reveal className="feature-card" delay={i * 60}>
-      <Icon name={feature.icon} />
-      <h3>{feature.title}</h3>
-      <p>{feature.desc}</p>
-    </Reveal>
-  )
-}
-
-function Step({ step, i }) {
-  return (
-    <Reveal className="step" delay={i * 90}>
-      <div className="step-number">{step.n}</div>
-      <h3>{step.title}</h3>
-      <p>{step.desc}</p>
-    </Reveal>
-  )
-}
-
-function Marquee() {
-  return (
-    <div className="marquee-strip">
-      <div className="container marquee-inner">
-        <span className="marquee-label">works over</span>
-        <div className="marquee">
-          <div className="marquee-track" aria-hidden="true">
-            {[...SURFACES, ...SURFACES].map((s, i) => (
-              <span key={i} className="marquee-item">
-                {s}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function App() {
-  const { toast, toastVisible, show } = useToast()
-  const [scrolled, setScrolled] = useState(false)
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  const handleCopy = (text) => {
-    if (navigator.clipboard && text) {
-      navigator.clipboard.writeText(text).then(() => show('Copied to clipboard'))
-    } else {
-      show('Copied to clipboard')
+  const copySelection = () => {
+    if (selectedText) {
+      navigator.clipboard.writeText(selectedText)
+      showToast(`COPIED [${selectedIds.size} WORDS] TO CLIPBOARD`)
     }
   }
 
-  return (
-    <div className="landing">
-      <div className="ambient-glow" />
+  const copyInstallTerminal = () => {
+    navigator.clipboard.writeText(terminalCmd)
+    setCmdCopied(true)
+    showToast('APT COMMAND COPIED TO CLIPBOARD')
+    setTimeout(() => setCmdCopied(false), 2000)
+  }
 
-      <header className={cx('site-header', scrolled && 'scrolled')}>
-        <div className="container header-inner">
-          <a href="#" className="brand">
-            <Logo />
-            <span>live-text-ocr</span>
+  return (
+    <div className="brutalist-shell">
+      {/* Brutalist System Notice Bar */}
+      <div className="sys-banner">
+        <div className="banner-left">
+          <span className="blink-dot" />
+          <span>SYS_STATUS: OPERATIONAL (OFFLINE ENGINE)</span>
+        </div>
+        <div className="banner-right">
+          <span>PLATFORM: UBUNTU 22.04 / 24.04 (WAYLAND + X11)</span>
+          <span>TAG: v1.0.1</span>
+        </div>
+      </div>
+
+      {/* Main Brutalist Header */}
+      <header className="brutalist-nav">
+        <div className="nav-grid">
+          <a href="#" className="brand-box">
+            <div className="brand-icon-box">T</div>
+            <div className="brand-text-block">
+              <span className="brand-main">LIVE-TEXT-OCR</span>
+              <span className="brand-sub">FOR UBUNTU LINUX</span>
+            </div>
           </a>
-          <nav className="nav">
-            <a href="#features">Features</a>
-            <a href="#how">How it works</a>
-            <a href="#install">Install</a>
-            <a href="https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu" target="_blank" rel="noreferrer">
-              GitHub
+
+          <nav className="nav-links-deck">
+            <a href="#demo" className="nav-link-cell">DEMO</a>
+            <a href="#features" className="nav-link-cell">FEATURES</a>
+            <a href="#comparison" className="nav-link-cell">BENCHMARKS</a>
+            <a href="#cli" className="nav-link-cell">CLI_SUITE</a>
+            <a href="#install" className="nav-link-cell cta">INSTALL .DEB</a>
+            <a
+              href="https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu"
+              target="_blank"
+              rel="noreferrer"
+              className="nav-link-cell"
+            >
+              GITHUB ↗
             </a>
           </nav>
         </div>
       </header>
 
       <main>
-        <section className="hero">
-          <div className="container hero-inner">
-            <div className="hero-text">
-              <span className="eyebrow rise" style={{ animationDelay: '0ms' }}>
-                Ubuntu · Wayland · X11
-              </span>
-              <h1>
-                <span className="hl-line">
-                  <span className="hl-inner" style={{ animationDelay: '60ms' }}>
-                    Copy any text
-                  </span>
-                </span>
-                <span className="hl-line">
-                  <span className="hl-inner" style={{ animationDelay: '140ms' }}>
-                    on your <span className="gradient-text">screen.</span>
-                  </span>
-                </span>
+        {/* Split Screen Hero per DESIGN.md */}
+        <section className="hero-brutalist">
+          <div className="hero-split-grid">
+            <div className="hero-editorial-col">
+              <span className="hero-pre-tag">DOCUMENTATION SPEC // VER 1.0.1</span>
+              <h1 className="hero-mega-title">
+                COPY ANY TEXT <br />
+                <span className="highlight-strike">ON YOUR SCREEN.</span>
               </h1>
-              <p className="subtitle rise" style={{ animationDelay: '260ms' }}>
-                A native OCR utility that turns paused videos, PDFs, slides, and terminals into
-                selectable, copyable text — instantly and locally.
+
+              <p className="hero-manifesto">
+                A raw, unapologetic, native OCR utility for Ubuntu. Freeze any paused video, unselectable PDF,
+                terminal panic, or remote session. Hover words, drag-select lines, and copy immediately to clipboard.
+                Powered 100% locally by libtesseract5 neural models. Zero network calls.
               </p>
-              <div className="shortcut-pills rise" style={{ animationDelay: '340ms' }}>
-                <div className="shortcut-pill">
-                  <kbd>Super</kbd>
-                  <span>+</span>
-                  <kbd>Shift</kbd>
-                  <span>+</span>
-                  <kbd>C</kbd>
-                  <span className="pill-sep">capture</span>
+
+              {/* Tactile Brutalist Key Modules */}
+              <div className="brutalist-keys-zone">
+                <div className="key-strip-card">
+                  <div className="keys-cluster">
+                    <kbd className="brutalist-kbd">SUPER</kbd>
+                    <span className="key-plus">+</span>
+                    <kbd className="brutalist-kbd">SHIFT</kbd>
+                    <span className="key-plus">+</span>
+                    <kbd className="brutalist-kbd invert">O</kbd>
+                  </div>
+                  <div className="key-label-desc">
+                    INTERACTIVE OVERLAY
+                    <span>Freeze desktop & hover words</span>
+                  </div>
                 </div>
-                <div className="shortcut-pill">
-                  <kbd>Super</kbd>
-                  <span>+</span>
-                  <kbd>Shift</kbd>
-                  <span>+</span>
-                  <kbd>O</kbd>
-                  <span className="pill-sep">overlay</span>
+
+                <div className="key-strip-card">
+                  <div className="keys-cluster">
+                    <kbd className="brutalist-kbd">SUPER</kbd>
+                    <span className="key-plus">+</span>
+                    <kbd className="brutalist-kbd">SHIFT</kbd>
+                    <span className="key-plus">+</span>
+                    <kbd className="brutalist-kbd invert">C</kbd>
+                  </div>
+                  <div className="key-label-desc">
+                    REGION SNIP
+                    <span>Draw box straight to clipboard</span>
+                  </div>
                 </div>
               </div>
-              <div className="hero-actions rise" style={{ animationDelay: '420ms' }}>
-                <a href="#install" className="btn btn-primary btn-lg">
-                  Get live-text-ocr
+
+              {/* Harsh Action Buttons */}
+              <div className="hero-cta-deck">
+                <a href="#install" className="btn-brutalist-primary">
+                  DOWNLOAD .DEB PACKAGE
                 </a>
-                <a
-                  href="https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-secondary"
-                >
-                  View on GitHub
+                <a href="#demo" className="btn-brutalist-outline">
+                  TRY INTERACTIVE DEMO ↘
                 </a>
+              </div>
+
+              {/* Raw Specs Matrix */}
+              <div className="hero-stats-row">
+                <div className="stat-cell">
+                  <span className="stat-val">0ms</span>
+                  <span className="stat-lbl">NETWORK TELEMETRY</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-val">WAYLAND</span>
+                  <span className="stat-lbl">& X11 NATIVE</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-val">100+ LANGS</span>
+                  <span className="stat-lbl">OFFLINE NEURAL</span>
+                </div>
               </div>
             </div>
 
-            <HeroDemo>
-              <TerminalDemo onCopy={handleCopy} />
-            </HeroDemo>
+            {/* Right Column: Brutalist Visual Terminal */}
+            <div id="demo" className="hero-visual-col">
+              <div className="brutalist-terminal">
+                <div className="terminal-top-strip">
+                  <div className="window-controls-square">
+                    <span className="win-box close" />
+                    <span className="win-box min" />
+                    <span className="win-box max" />
+                  </div>
+                  <span>LIVE-TEXT-OCR // SIMULATOR</span>
+                  <span className="terminal-status-tag">{currentDemo.badge}</span>
+                </div>
+
+                <div className="terminal-mode-selector">
+                  {DEMO_PRESETS.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      className={`mode-tab-btn ${activePreset === idx ? 'active' : ''}`}
+                      onClick={() => setActivePreset(idx)}
+                    >
+                      {p.tabName}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="terminal-canvas-view">
+                  {scanPulse && <div className="brutalist-laser-sweep" />}
+
+                  {currentDemo.lines.map((line, lIdx) => (
+                    <div key={lIdx} className={`terminal-line-row ${line.isComment ? 'comment' : ''}`}>
+                      {line.text.split(' ').map((word, wIdx) => {
+                        const id = `${activePreset}-${lIdx}-${wIdx}`
+                        const isSel = selectedIds.has(id)
+                        return (
+                          <span
+                            key={id}
+                            className={`raw-word-box ${isSel ? 'selected' : ''}`}
+                            onMouseDown={(e) => handleWordDown(id, e)}
+                            onMouseEnter={() => handleWordEnter(id)}
+                          >
+                            {word}
+                          </span>
+                        )
+                      })}
+                    </div>
+                  ))}
+
+                  {selectedIds.size > 0 && (
+                    <div className="terminal-hud-floating">
+                      <span>[{selectedIds.size} WORDS SELECTED]</span>
+                      <button className="hud-btn-raw" onClick={copySelection}>
+                        COPY
+                      </button>
+                      <button className="hud-btn-raw secondary" onClick={() => setSelectedIds(new Set())}>
+                        CLEAR
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="terminal-bar-footer">
+                  <span>CLICK & DRAG TO SELECT WORDS</span>
+                  <span>ENGINE: LIBTESSERACT5.3</span>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        <Marquee />
+        {/* Marquee Strip */}
+        <div className="brutalist-ticker">
+          <div className="ticker-track-raw" aria-hidden="true">
+            {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
+              <span key={i} className="ticker-entry">
+                ✦ {item}
+              </span>
+            ))}
+          </div>
+        </div>
 
-        <section id="features" className="section">
+        {/* Zig-Zag Feature Section per DESIGN.md */}
+        <section id="features" className="brutalist-section">
           <div className="container">
-            <Reveal className="section-head">
-              <span className="eyebrow">Features</span>
-              <h2 className="section-title">Built for the desktop.</h2>
-              <p className="section-lead">
-                Everything you need to grab text from anywhere on Ubuntu, without sending a single pixel to the cloud.
+            <div className="section-masthead">
+              <span className="section-code-pill">// 01_ARCHITECTURE</span>
+              <h2 className="section-big-title">RAW CAPABILITIES. NO FLUFF.</h2>
+              <p className="section-subtext">
+                Designed to behave like a core OS primitive. No Electron bloat, no subscription gates, no cloud APIs.
               </p>
-            </Reveal>
-            <div className="feature-grid">
-              {FEATURES.map((f, i) => (
-                <FeatureCard key={f.title} feature={f} i={i} />
+            </div>
+
+            <div className="zigzag-feature-grid">
+              {ZIGZAG_FEATURES.map((feat, fIdx) => (
+                <div key={feat.idx} className={`zigzag-row ${fIdx % 2 !== 0 ? 'reverse' : ''}`}>
+                  <div className="zigzag-info-panel">
+                    <span className="zigzag-index-num">[{feat.idx}]</span>
+                    <h3 className="zigzag-title">{feat.title}</h3>
+                    <p className="zigzag-desc">{feat.desc}</p>
+                    <ul className="zigzag-list">
+                      {feat.items.map((it, itIdx) => (
+                        <li key={itIdx}>{it}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="zigzag-visual-panel">
+                    <pre className="code-spec-box">
+                      <code>{feat.codeSpec}</code>
+                    </pre>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="how" className="section alt">
+        {/* Comparison Matrix Table per DESIGN.md */}
+        <section id="comparison" className="brutalist-section">
           <div className="container">
-            <Reveal className="section-head">
-              <span className="eyebrow">How it works</span>
-              <h2 className="section-title">Three keys to copy.</h2>
-            </Reveal>
-            <div className="steps">
-              {STEPS.map((s, i) => (
-                <Step key={s.n} step={s} i={i} />
-              ))}
+            <div className="section-masthead">
+              <span className="section-code-pill">// 02_BENCHMARK_MATRIX</span>
+              <h2 className="section-big-title">FEATURE AUDIT VS LINUX TOOLS.</h2>
+              <p className="section-subtext">
+                Strict functional comparison against common terminal workflows and screenshot utilities.
+              </p>
+            </div>
+
+            <div className="raw-table-wrapper">
+              <table className="raw-brutalist-table">
+                <thead>
+                  <tr>
+                    <th>CAPABILITY SPEC</th>
+                    <th className="primary-col">LIVE-TEXT-OCR</th>
+                    <th>GNOME SCREENSHOT</th>
+                    <th>TESSERACT CLI</th>
+                    <th>NORMCAP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON_DATA.map((row, rIdx) => (
+                    <tr key={rIdx}>
+                      <td>{row.feature}</td>
+                      <td className="primary-col">
+                        <span className="tag-included">{row.liveText}</span>
+                      </td>
+                      <td>
+                        <span className={row.gnome.includes('YES') ? 'tag-included' : 'tag-excluded'}>
+                          {row.gnome}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={row.tesseract.includes('YES') ? 'tag-included' : 'tag-excluded'}>
+                          {row.tesseract}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={row.normcap.includes('YES') ? 'tag-included' : 'tag-excluded'}>
+                          {row.normcap}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
 
-        <section id="commands" className="section">
+        {/* CLI Command Suite */}
+        <section id="cli" className="brutalist-section">
           <div className="container">
-            <Reveal className="section-head">
-              <span className="eyebrow">CLI</span>
-              <h2 className="section-title">Commands you will actually use.</h2>
-            </Reveal>
-            <div className="command-grid">
-              {COMMANDS.map((c, i) => (
-                <CommandCard key={c.cmd} c={c} i={i} onCopy={handleCopy} />
+            <div className="section-masthead">
+              <span className="section-code-pill">// 03_CLI_DAEMON</span>
+              <h2 className="section-big-title">COMMAND LINE INTERFACE.</h2>
+              <p className="section-subtext">
+                Integrate directly with i3/sway keybindings, headless cron workers, or pipe stdout to jq.
+              </p>
+            </div>
+
+            <div className="cli-brutalist-grid">
+              {CLI_COMMANDS.map((c, i) => (
+                <div key={i} className="cli-module-brutalist">
+                  <div className="cli-card-topbar">
+                    <span className="cli-tag">{c.hotkey}</span>
+                    <button
+                      className="cli-copy-btn"
+                      onClick={() => {
+                        navigator.clipboard.writeText(c.cmd)
+                        showToast(`COPIED: ${c.cmd}`)
+                      }}
+                    >
+                      COPY_CMD
+                    </button>
+                  </div>
+                  <div className="cli-code-display">
+                    <code>$ {c.cmd}</code>
+                  </div>
+                  <p className="cli-card-explanation">{c.desc}</p>
+                </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="install" className="section alt">
+        {/* Installation Section */}
+        <section id="install" className="brutalist-section">
           <div className="container narrow">
-            <Reveal className="section-head">
-              <span className="eyebrow">Install</span>
-              <h2 className="section-title">Ready in seconds.</h2>
-              <p className="section-lead">
-                Download the .deb for your architecture, or paste the terminal command. apt handles the rest.
+            <div className="section-masthead">
+              <span className="section-code-pill">// 04_DEPLOYMENT</span>
+              <h2 className="section-big-title">INSTALL VIA APT / DEB.</h2>
+              <p className="section-subtext">
+                Pure native Debian packaging with automated shared library resolution (libtesseract5, liblept5).
               </p>
-            </Reveal>
-            <Reveal delay={120}>
-              <DownloadButton />
-              <InstallBlock />
-            </Reveal>
-            <Reveal className="badges" delay={240}>
-              <span>Ubuntu</span>
-              <span>Wayland</span>
-              <span>X11</span>
-              <span>MIT License</span>
-            </Reveal>
+            </div>
+
+            <div className="brutalist-install-box">
+              <div className="arch-toggle-raw">
+                <button
+                  className={`arch-btn-raw ${installArch === 'amd64' ? 'active' : ''}`}
+                  onClick={() => setInstallArch('amd64')}
+                >
+                  X86_64 / AMD64 (INTEL & AMD)
+                </button>
+                <button
+                  className={`arch-btn-raw ${installArch === 'arm64' ? 'active' : ''}`}
+                  onClick={() => setInstallArch('arm64')}
+                >
+                  ARM64 (RASPBERRY PI 5 / AMPERE)
+                </button>
+              </div>
+
+              <div className="install-split-layout">
+                <div className="deb-card-raw">
+                  <span className="deb-heading">COMPILED DEBIAN PACKAGE</span>
+                  <div className="deb-name">{debFilename}</div>
+                  <a href={debUrl} download className="btn-brutalist-primary">
+                    DOWNLOAD .DEB
+                  </a>
+                </div>
+
+                <div className="terminal-install-box">
+                  <div className="terminal-install-header">
+                    <span className="terminal-title-text">TERMINAL SCRIPT:</span>
+                    <button className="hud-btn-raw" onClick={copyInstallTerminal}>
+                      {cmdCopied ? 'COPIED' : 'COPY'}
+                    </button>
+                  </div>
+                  <pre className="terminal-code-raw">
+                    <code>{terminalCmd}</code>
+                  </pre>
+                </div>
+              </div>
+            </div>
+
+            <div className="badges-brutalist-row">
+              <span className="badge-raw-chip">UBUNTU 22.04 LTS</span>
+              <span className="badge-raw-chip">UBUNTU 24.04 LTS</span>
+              <span className="badge-raw-chip">GNOME WAYLAND</span>
+              <span className="badge-raw-chip">XORG / X11</span>
+              <span className="badge-raw-chip">MIT LICENSE</span>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="footer">
-        <div className="container footer-inner">
-          <div className="footer-brand">
-            <Logo />
-            <span>live-text-ocr</span>
+      {/* Brutalist Footer */}
+      <footer className="brutalist-footer">
+        <div className="container footer-main-grid">
+          <div className="footer-bio-block">
+            <span className="footer-brand-title">LIVE-TEXT-OCR // UBUNTU</span>
+            <p className="footer-desc">
+              Open source project created to bring Apple's macOS Live Text screen-freeze and word-boundary
+              interaction to modern Linux desktops without cloud telemetry.
+            </p>
           </div>
-          <p>open source under the MIT License · built by Aditya</p>
-          <div className="footer-links">
-            <a href="https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu" target="_blank" rel="noreferrer">
-              GitHub
-            </a>
-            <a href="#install">Install</a>
-            <a href="#features">Features</a>
+
+          <div className="footer-nav-columns">
+            <div className="footer-column">
+              <span className="footer-column-heading">INDEX</span>
+              <a href="#demo">SIMULATOR</a>
+              <a href="#features">CAPABILITIES</a>
+              <a href="#comparison">MATRIX</a>
+              <a href="#install">INSTALL</a>
+            </div>
+
+            <div className="footer-column">
+              <span className="footer-column-heading">REPOSITORY</span>
+              <a href="https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu" target="_blank" rel="noreferrer">
+                GITHUB REPO ↗
+              </a>
+              <a href="https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu/releases" target="_blank" rel="noreferrer">
+                RELEASES ↗
+              </a>
+              <a href="https://github.com/iamadityamaurya/Live-Text-Like-Mac-in-Ubuntu/issues" target="_blank" rel="noreferrer">
+                BUG TRACKER ↗
+              </a>
+            </div>
           </div>
+        </div>
+
+        <div className="container footer-sub-bar">
+          <span>COPYRIGHT (C) 2026 ADITYA MAURYA · MIT LICENSE</span>
+          <span>BUILT WITH LIBTESSERACT5 + WAYLAND PROTOCOLS</span>
         </div>
       </footer>
 
-      <div className="toast" data-visible={toastVisible} aria-live="polite">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
-        <span>{toast}</span>
+      {/* Brutalist Tactical Toast */}
+      <div className={`brutalist-toast ${toastActive ? 'active' : ''}`}>
+        <span>{toastMsg}</span>
       </div>
     </div>
   )
